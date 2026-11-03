@@ -52,14 +52,16 @@ function hy.jump_map(sys::NeuralHybridSystem, x, θ)
     return collect(nn_output)
 end
 function create_neural_hybrid_system(state_dim::Int;
-    flow_nodes=24, jump_nodes=24)
+    flow_nodes=16, jump_nodes=16)
     # Create neural networks
     nn_flow = SimpleChain(static(state_dim),
+        TurboDense{true}(relu, static(flow_nodes)),
         TurboDense{true}(relu, static(flow_nodes)),
         TurboDense{true}(identity, static(state_dim)))
 
     nn_jump = SimpleChain(static(state_dim),
         TurboDense{true}(relu, static(jump_nodes)),
+        TurboDense{true}(relu, static(flow_nodes)),
         TurboDense{true}(identity, static(state_dim)))
 
     # Initialize parameters - avoid Float64.() to allow ForwardDiff dual numbers
@@ -289,7 +291,9 @@ end
 Base.@kwdef struct TrainingConfig
     # Optimization parameters
     max_iters::Int = 200
-    optimizer_lr::Float64 = 0.01
+    optimizer_lr::Float64 = 5e-4
+    optimizer_beta::Tuple{Float64,Float64} = (0.9, 0.999)
+    optimizer_eps::Float64 = 1e-6
 
     # Loss weights
     flow_weight::Float64 = 1.0
@@ -544,6 +548,7 @@ function create_training_callback(θ_initial, aug_sys, x0, max_hybrid_time, conf
         return false
     end
 
+    
     return callback, () -> (best_cost, best_params, parameter_history, cost_history)
 end
 
@@ -711,7 +716,7 @@ function train_neural_hybrid_equation(true_system::HybridSystem, x0, max_hybrid_
 
     # Run optimization with timing
     println("Starting optimization...")
-    time_to_train = @elapsed result = Optimization.solve(prob, Adam(config.optimizer_lr), callback=callback, maxiters=config.max_iters)
+    time_to_train = @elapsed result = Optimization.solve(prob, Adam(config.optimizer_lr, config.optimizer_beta, config.optimizer_eps), callback=callback, maxiters=config.max_iters)
 
     println("\n" * "="^60)
     println("TRAINING COMPLETED")

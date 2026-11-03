@@ -137,7 +137,7 @@ function solve(sys::HybridSystem, x0::Vector{<:AbstractFloat}, max_hybrid_time::
     # Determine element type - use parameter type for ForwardDiff compatibility
     T = (p === nothing) ? eltype(x0) : promote_type(eltype(x0), eltype(p))
     times_array = zeros(T, max_total_points)
-    states_array = zeros(T, length(x0), max_total_points)
+    states_array = zeros(T, length(x0), max_total_points)   
     jumps_array = zeros(Int, max_total_points)
     jump_indices_array = zeros(Int, max_jump_steps)
 
